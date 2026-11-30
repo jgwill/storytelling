@@ -105,27 +105,30 @@ export function getDefaultStyleGlossary(): StyleGlossary {
 }
 
 /** Parse model URI and validate format */
-export function parseModelUri(uri: string): {
-  provider: string;
-  model: string;
-  host?: string;
-  port?: number;
-} {
-  const match = uri.match(/^(google|ollama|openrouter|myflowise):\/\/(.+)$/);
-  if (!match) {
-    throw new Error(`Invalid model URI: ${uri}. Expected format: provider://model[@host:port]`);
+export function parseModelUri(uri: string) {
+  const match = /^(google|ollama|openrouter|myflowise|langfuse-gateway):\/\/([^?#]+)(?:\?([^#]*))?$/.exec(uri);
+  if (!match) throw new Error('Expected a supported provider://model URI');
+  const [, provider, identifier, query] = match;
+  const params = new URLSearchParams(query);
+  if (provider === 'langfuse-gateway') {
+    for (const key of params.keys()) {
+      if (!['temperature', 'max_tokens', 'session_id', 'trace_name', 'tags', 'environment'].includes(key)) {
+        throw new Error(`Unsupported langfuse-gateway parameter: ${key}`);
+      }
+    }
+    const tokens = params.get('max_tokens');
+    if (tokens && (!/^\d+$/.test(tokens) || !Number.isSafeInteger(Number(tokens)) || Number(tokens) < 1)) {
+      throw new Error('max_tokens must be a positive integer');
+    }
+    const temperature = params.get('temperature');
+    if (temperature && !Number.isFinite(Number(temperature))) throw new Error('Invalid temperature');
   }
-  
-  const [, provider, rest] = match;
-  
-  // Check for host:port suffix (e.g., ollama://model@localhost:11434)
-  const hostMatch = rest.match(/^(.+)@(.+):(\d+)$/);
-  if (hostMatch) {
-    const [, model, host, portStr] = hostMatch;
-    return { provider, model, host, port: parseInt(portStr, 10) };
-  }
-  
-  return { provider, model: rest };
+  const model = identifier.replace(/^\/+|\/+$/g, '');
+  if (!model.trim()) throw new Error('Model name is required');
+  const hostMatch = provider === 'ollama' && /^(.+)@(.+):(\d+)$/.exec(model);
+  const suffix = query ? { params } : {};
+  if (hostMatch) return { provider, model: hostMatch[1], host: hostMatch[2], port: Number(hostMatch[3]), ...suffix };
+  return { provider, model, ...suffix };
 }
 
 /** Validate model URI format */

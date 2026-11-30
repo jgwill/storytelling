@@ -8,10 +8,11 @@
 
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync } from 'fs';
+import { resolve } from 'node:path';
+import { runStorySession } from '../generation-session.js';
 import { 
-  SessionManager, 
-  createConfig, 
+  SessionManager,
   VERSION,
   getModelUriExamples,
   suggestModelCombination,
@@ -28,6 +29,13 @@ program
 program
   .option('-p, --prompt <file>', 'Path to prompt file')
   .option('-o, --output <file>', 'Output file path')
+  .option('--model <uri>', 'Shared model for every generation stage')
+  .option('--eval-model <uri>', 'Model for chapter critique')
+  .option('--checker-model <uri>', 'Model for revision checks')
+  .option('--translator-model <uri>', 'Model for translation')
+  .option('--translate <language>', 'Translate the finished story')
+  .option('--translate-prompt <text>', 'Additional translation instructions')
+  .option('--enable-final-edit-pass', 'Polish the completed manuscript')
   .option('--initial-outline-model <uri>', 'Model for initial outline')
   .option('--chapter-outline-model <uri>', 'Model for chapter outline')
   .option('--chapter-s1-model <uri>', 'Model for scene 1')
@@ -49,7 +57,7 @@ program
   .option('--list-sessions', 'List available sessions')
   .option('--session-info <id>', 'Show information about a session')
   .option('--resume <id>', 'Resume from session ID')
-  .option('--resume-from-node <node>', 'Resume from specific node')
+  .option('--resume-from-node <node>', 'Reserved for Python graph checkpoints')
   .option('--migrate-session <id>', 'Migrate existing session to new format');
 
 // Main action
@@ -140,24 +148,9 @@ program.action(async (options) => {
   if (options.resume) {
     try {
       const session = sessionManager.loadSessionInfo(options.resume);
-      const config = createConfig(options);
-
-      console.log(chalk.bold(`Resuming session ${options.resume}...`));
-      console.log(`Original prompt: ${session.promptFile}`);
-      console.log(`Session status: ${session.status}`);
-
-      const resumeNode = options.resumeFromNode ?? 
-        sessionManager.getResumeEntryPoint(options.resume);
-      
-      console.log(`Resuming from node: ${chalk.green(resumeNode)}`);
-
-      // Update session status
-      sessionManager.updateSessionStatus(options.resume, 'in_progress');
-
-      // TODO: Implement actual graph execution
-      console.log(chalk.yellow('\n⚠ Graph execution not yet implemented in JS version.'));
-      console.log('Use Python storytelling package for full generation.');
-      
+      if (options.resumeFromNode) throw new Error('JS resumes at the last completed chapter. Use --resume <id> alone.');
+      await runStorySession(sessionManager, options.resume);
+      console.log(`Wrote ${session.outputFile}`);
     } catch (e) {
       console.error(chalk.red(`Error resuming session: ${(e as Error).message}`));
       process.exit(1);
@@ -173,7 +166,6 @@ program.action(async (options) => {
     console.log('  --list-sessions           List available sessions');
     console.log('  --session-info <id>       Show information about a session');
     console.log('  --resume <id>             Resume from session ID');
-    console.log('  --resume-from-node <node> Resume from specific node');
     console.log('\nFor full options, run: storytellingjs --help');
     console.log('\n' + getModelUriExamples());
     return;
@@ -185,43 +177,16 @@ program.action(async (options) => {
     process.exit(1);
   }
 
-  const config = createConfig({
-    promptFile: options.prompt,
-    outputFile: options.output ?? `story_output_${Date.now()}`,
-    initialOutlineModel: options.initialOutlineModel,
-    chapterOutlineModel: options.chapterOutlineModel,
-    chapterS1Model: options.chapterS1Model,
-    chapterS2Model: options.chapterS2Model,
-    chapterS3Model: options.chapterS3Model,
-    chapterS4Model: options.chapterS4Model,
-    chapterRevisionModel: options.chapterRevisionModel,
-    revisionModel: options.revisionModel,
-    knowledgeBasePath: options.knowledgeBasePath,
-    embeddingModel: options.embeddingModel,
-    chapterMaxRevisions: parseInt(options.chapterMaxRevisions, 10),
-    expandOutline: options.expandOutline,
-    debug: options.debug ?? false,
-    mockMode: options.mockMode ?? false,
-  });
-
-  // Create new session
+  if (options.knowledgeBasePath || options.embeddingModel) throw new Error('Knowledge-base retrieval requires the Python workflow');
+  const outputFile = resolve(options.output ?? `story_output_${Date.now()}.md`);
   const sessionId = sessionManager.createSession({
-    promptFile: config.promptFile!,
-    outputFile: config.outputFile!,
-    config: config as unknown as Record<string, unknown>,
+    promptFile: resolve(options.prompt), outputFile,
+    config: { ...options, chapterMaxRevisions: Number(options.chapterMaxRevisions) },
   });
+  console.log(`Session: ${sessionId}`);
+  await runStorySession(sessionManager, sessionId);
+  console.log(`Wrote ${outputFile}`);
 
-  console.log(chalk.bold('🌸 storytellingjs - Starting Story Generation\n'));
-  console.log(`Session: ${chalk.cyan(sessionId)}`);
-  console.log(`Prompt: ${config.promptFile}`);
-  console.log(`Output: ${config.outputFile}`);
-  console.log();
-
-  // TODO: Implement actual graph execution
-  console.log(chalk.yellow('⚠ Full graph execution not yet implemented in JS version.'));
-  console.log('Use Python storytelling package for complete generation.');
-  console.log('\nSession created. You can resume later with:');
-  console.log(chalk.dim(`  storytellingjs --resume ${sessionId}`));
 });
 
 // Workflow info command
@@ -282,7 +247,10 @@ program
     console.log('    --chapter-s1-model google://gemini-2.5-flash\n');
   });
 
-program.parseAsync(process.argv);
+program.parseAsync(process.argv).catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
 
 // Helper functions
 

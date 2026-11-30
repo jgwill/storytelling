@@ -4,6 +4,7 @@
  * Parity with Python storytelling/data_models.py and related types
  */
 
+import { isValidModelUri } from './config.js';
 import { z } from 'zod';
 
 // =============================================================================
@@ -14,7 +15,7 @@ import { z } from 'zod';
 export type SessionStatus = 'in_progress' | 'completed' | 'failed' | 'interrupted';
 
 /** Model provider schemes */
-export type ModelProvider = 'google' | 'ollama' | 'openrouter' | 'myflowise';
+export type ModelProvider = 'google' | 'ollama' | 'openrouter' | 'myflowise' | 'langfuse-gateway';
 
 /** Workflow node names */
 export type WorkflowNode = 
@@ -309,7 +310,4 @@ export const SessionInfoSchema = z.object({
   configuration: z.record(z.unknown()),
 });
 
-export const ModelUriSchema = z.string().regex(
-  /^(google|ollama|openrouter|myflowise):\/\/.+$/,
-  'Invalid model URI format. Expected: provider://model-name[@host:port]'
-);
+export const ModelUriSchema = z.string().refine(isValidModelUri, 'Invalid model URI');

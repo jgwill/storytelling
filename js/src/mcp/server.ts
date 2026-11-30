@@ -16,7 +16,9 @@ import {
   ErrorCode,
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
-import { spawn } from 'child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { runStorySession } from '../generation-session.js';
 import type { ToolHandler, ToolDefinition, ToolResult } from '../types.js';
 import { SessionManager } from '../session-manager.js';
 import { validateUri, suggestModelCombination, getModelUriExamples } from '../llm-providers.js';
@@ -144,6 +146,7 @@ function registerStoryGenerationTools(): void {
       properties: {
         prompt_file: { type: 'string', description: 'Path to prompt file' },
         output_file: { type: 'string', description: 'Output file path (optional)' },
+        model: { type: 'string', description: 'Shared model URI for all stages' },
         initial_outline_model: { type: 'string', description: 'Model URI for initial outline' },
         chapter_outline_model: { type: 'string', description: 'Model URI for chapter outline' },
         chapter_max_revisions: { type: 'number', description: 'Max revisions per chapter' },
@@ -156,20 +159,14 @@ function registerStoryGenerationTools(): void {
     const promptFile = args.prompt_file as string;
     const outputFile = args.output_file as string | undefined;
     
-    // Create session
+    const target = resolve(outputFile ?? `story_output_${Date.now()}.md`);
     const sessionId = sessionManager.createSession({
-      promptFile,
-      outputFile: outputFile ?? `story_output_${Date.now()}`,
-      config: args,
+      promptFile: resolve(promptFile), outputFile: target,
+      config: Object.fromEntries(Object.entries(args).map(([key, value]) =>
+        [key.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()), value])),
     });
-
-    return [{
-      type: 'text' as const,
-      text: `✓ Story generation session created: ${sessionId}\n\n` +
-            `Prompt file: ${promptFile}\n` +
-            `Note: Full generation requires Python storytelling package.\n` +
-            `Session can be resumed with: storytellingjs --resume ${sessionId}`,
-    }];
+    await runStorySession(sessionManager, sessionId);
+    return [{ type: 'text' as const, text: `Wrote ${target} (session ${sessionId})` }];
   });
 }
 
@@ -261,27 +258,9 @@ function registerSessionManagementTools(): void {
     },
   }, async (args) => {
     const sessionId = args.session_id as string;
-    const resumeFromNode = args.resume_from_node as string | undefined;
-
-    try {
-      const session = sessionManager.loadSessionInfo(sessionId);
-      const resumeNode = resumeFromNode ?? sessionManager.getResumeEntryPoint(sessionId);
-
-      sessionManager.updateSessionStatus(sessionId, 'in_progress');
-
-      return [{
-        type: 'text' as const,
-        text: `✓ Ready to resume session ${sessionId}\n` +
-              `Resume from node: ${resumeNode}\n` +
-              `Original prompt: ${session.promptFile}\n\n` +
-              `Note: Full generation requires Python storytelling package.`,
-      }];
-    } catch (e) {
-      return [{
-        type: 'text' as const,
-        text: `Error: ${(e as Error).message}`,
-      }];
-    }
+    if (args.resume_from_node) throw new Error('JS resumes at the last completed chapter');
+    await runStorySession(sessionManager, sessionId);
+    return [{ type: 'text' as const, text: `Completed session ${sessionId}` }];
   });
 }
 
@@ -556,7 +535,7 @@ async function main(): Promise<void> {
 }
 
 // Run if executed directly
-main().catch((error) => {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((error) => {
   console.error('[storytellingjs-mcp] Fatal error:', error);
   process.exit(1);
 });

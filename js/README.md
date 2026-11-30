@@ -1,109 +1,45 @@
 # storytellingjs
 
-🌸 TypeScript story generation library with CLI and MCP server.
+Generate Markdown stories from Node.js or the command line. The package name is `storytelling` and its CLI is `storytellingjs`. Requires Node.js 20 or later.
 
-Full parity with the Python `storytelling` package, designed for Node.js/TypeScript ecosystem.
+## Build and use locally
 
-## Installation
+From the repository's `js/` directory, run `npm ci && npm run build`. To install this build in another project, run `npm pack` here and `npm install /path/to/storytelling-0.2.0.tgz` in that project.
 
-```bash
-npm install storytellingjs
-```
+## Claude through the Langfuse gateway
 
-## CLI Usage
+Set `LANGFUSE_GATEWAY_HOST` and `LANGFUSE_GATEWAY_KEY` in the calling environment. Use the same model URI as the Python provider. Bare model IDs get the `anthropic:` prefix. Explicit connection prefixes are preserved.
 
 ```bash
-# Generate a story
-storytellingjs --prompt story_prompt.txt --output my_story.md
-
-# List sessions
-storytellingjs --list-sessions
-
-# Resume a session
-storytellingjs --resume <session-id>
-
-# Get session info
-storytellingjs --session-info <session-id>
+node dist/cli/index.js --prompt story_prompt.txt --output story.md \
+  --model 'langfuse-gateway://claude-haiku-5-5?session_id=river-draft&tags=draft'
 ```
 
-## Library Usage
+The URI accepts `session_id`, `trace_name`, `tags`, `environment`, `max_tokens`, and `temperature`. Each request defaults to a trace named and tagged `storytelling` and a 16,000-token output budget. Quote the URI in the shell when it contains query parameters. Use `--chapter-s1-model`, for example, to override the shared model for the first scene of each chapter.
 
-```typescript
-import { 
-  StorySession, 
-  SessionManager, 
-  StorytellingConfig 
-} from 'storytellingjs';
+## Reuse in another project
 
-// Create session manager
-const sessionManager = new SessionManager('./Logs');
+```js
+import { generateStory, getLlmFromUri } from 'storytelling';
 
-// Create new session
-const sessionId = await sessionManager.createSession({
-  promptFile: 'story.txt',
-  outputFile: 'output.md',
-  config: {}
+const model = 'langfuse-gateway://claude-haiku-5-5?session_id=river-draft';
+const markdown = await generateStory('A ferryman hears a bell beneath the ice.', {
+  model,
+  chapterMaxRevisions: 1,
 });
 
-// List sessions
-const sessions = await sessionManager.listSessions();
+const client = getLlmFromUri(model);
+const title = await client.generateText('Suggest a short title for this story.\n' + markdown);
 ```
 
-## MCP Server
+`generateStory` returns Markdown in memory. `getLlmFromUri` also provides `generateStructured(prompt, zodSchema)` for validated JSON. The client supports Langfuse Gateway, Ollama, Google Gemini, and OpenRouter. The default model is `ollama://qwen3:latest@localhost:11434`. Google reads `GEMINI_API_KEY` or `GOOGLE_API_KEY`. OpenRouter reads `OPENROUTER_API_KEY`.
 
-```bash
-# Start MCP server (stdio mode)
-storytellingjs-mcp
-```
+## Workflow and sessions
 
-Or programmatically:
+The JS workflow plans chapters, optionally expands each into scenes, drafts prose, and runs up to the configured number of chapter revisions. Final editing and translation are opt-in. Use `--chapter-max-revisions 0` to skip critique and revision, or `--mock-mode` for an offline example.
 
-```typescript
-import { createStorytellingServer } from 'storytellingjs/mcp';
+The CLI and MCP server save checkpoints after planning and after each completed chapter. Resume with `storytellingjs --resume <id>` from the original working directory. An interrupted chapter restarts from its outline. Python still provides knowledge-base retrieval, glossary-driven revision, and arbitrary graph-node resume.
 
-const server = createStorytellingServer();
-await server.start();
-```
+Start the MCP server with `npm run start:mcp` from this directory. Its `generate_story` tool accepts a shared `model` URI and writes the manuscript to `output_file`.
 
-### MCP Tools
-
-- `generate_story` - Generate a complete story
-- `list_sessions` - List all available sessions
-- `get_session_info` - Get information about a session
-- `resume_session` - Resume an interrupted session
-- `describe_workflow` - Get workflow overview
-- `get_workflow_stage_info` - Get stage details
-- `validate_model_uri` - Validate model URI format
-- `get_prompt_examples` - Get example prompts
-- `suggest_model_combination` - Get model recommendations
-
-## Model URI Format
-
-```
-google://gemini-2.5-flash
-ollama://model-name@localhost:11434
-openrouter://model-name
-myflowise://flow-id
-```
-
-## Integration with mia-code/miatel
-
-```typescript
-// In miatel commands
-import { SessionManager, Story } from 'storytellingjs';
-
-const sessionManager = new SessionManager();
-const session = await sessionManager.createSession({
-  promptFile: 'prompt.txt',
-  outputFile: 'story.md',
-  config: { title: 'My Story' }
-});
-```
-
-## RISE Framework
-
-This package follows the RISE framework specifications. See `rispecs/` for detailed specifications.
-
-## License
-
-MIT
+Run `npm test` to compile the package and exercise its public entry points against a local gateway fixture.

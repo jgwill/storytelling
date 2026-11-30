@@ -14,11 +14,8 @@
  * Mirrors ChatPromptTemplate.from_template behavior.
  */
 export function formatTemplate(template: string, variables: Record<string, string>): string {
-  let result = template;
-  for (const [key, value] of Object.entries(variables)) {
-    result = result.replaceAll(`{${key}}`, value);
-  }
-  return result;
+  return template.replace(/\{\{|\}\}|\{(\w+)\}/g, (token, key) =>
+    key ? (Object.hasOwn(variables, key) ? variables[key] : token) : token[0]);
 }
 
 // =============================================================================

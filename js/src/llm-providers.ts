@@ -4,21 +4,25 @@
  * Model URI parsing and provider interface.
  */
 
-import { parseModelUri, isValidModelUri } from './config.js';
+import { parseModelUri } from './config.js';
 
-export type ModelProvider = 'google' | 'ollama' | 'openrouter' | 'myflowise';
+import { z } from 'zod';
+import { zodToJsonSchema } from 'zod-to-json-schema';
+import type { ModelProvider } from './types.js';
+export type { ModelProvider } from './types.js';
 
 export interface ParsedModelUri {
   provider: ModelProvider;
   model: string;
   host?: string;
   port?: number;
+  params?: URLSearchParams;
 }
 
 export interface LLMProvider {
   name: ModelProvider;
   generateText(prompt: string, options?: GenerateOptions): Promise<string>;
-  generateStructured<T>(prompt: string, schema: unknown, options?: GenerateOptions): Promise<T>;
+  generateStructured<T>(prompt: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, options?: GenerateOptions): Promise<T>;
 }
 
 export interface GenerateOptions {
@@ -34,10 +38,8 @@ export interface GenerateOptions {
 export function parseUri(uri: string): ParsedModelUri {
   const result = parseModelUri(uri);
   return {
+    ...result,
     provider: result.provider as ModelProvider,
-    model: result.model,
-    host: result.host,
-    port: result.port,
   };
 }
 
@@ -49,14 +51,12 @@ export function validateUri(uri: string): { valid: boolean; error?: string } {
     return { valid: false, error: 'Model URI is required' };
   }
   
-  if (!isValidModelUri(uri)) {
-    return { 
-      valid: false, 
-      error: `Invalid model URI format. Expected: provider://model[@host:port]. Valid providers: google, ollama, openrouter, myflowise` 
-    };
+  try {
+    parseModelUri(uri);
+    return { valid: true };
+  } catch (error) {
+    return { valid: false, error: (error as Error).message };
   }
-  
-  return { valid: true };
 }
 
 /**
@@ -64,6 +64,8 @@ export function validateUri(uri: string): { valid: boolean; error?: string } {
  */
 export function getProviderBaseUrl(parsed: ParsedModelUri): string {
   switch (parsed.provider) {
+    case 'langfuse-gateway':
+      return requiredEnv('LANGFUSE_GATEWAY_HOST').replace(/\/+$/, '') + '/anthropic';
     case 'google':
       return 'https://generativelanguage.googleapis.com';
     case 'ollama':
@@ -85,6 +87,7 @@ export function getProviderBaseUrl(parsed: ParsedModelUri): string {
 export function getModelUriExamples(): string {
   return `
 Model URI Format Examples:
+  - langfuse-gateway://claude-haiku-5-5?session_id=story-42
   - google://gemini-2.5-flash
   - google://gemini-pro
   - ollama://qwen3:latest@localhost:11434
@@ -93,6 +96,7 @@ Model URI Format Examples:
   - myflowise://flow-id
 
 Supported Providers:
+  - langfuse-gateway:// - Claude via Langfuse (requires LANGFUSE_GATEWAY_HOST and LANGFUSE_GATEWAY_KEY)
   - google:// - Google Gemini models (requires GOOGLE_API_KEY)
   - ollama:// - Ollama local models (specify host:port)
   - openrouter:// - OpenRouter API (requires OPENROUTER_API_KEY)
@@ -141,5 +145,96 @@ export function suggestModelCombination(
   return {
     recommendation: speedPriority ? recs.balanced : recs.quality,
     details: recs,
+  };
+}
+
+function requiredEnv(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`Set ${name} to use this provider`);
+  return value;
+}
+
+function label(value: string): string {
+  return encodeURIComponent(Array.from(value).slice(0, 200).join(''));
+}
+
+/** Construct a reusable client without starting a story session or writing files. */
+export function getLlmFromUri(uri: string): LLMProvider {
+  const parsed = parseUri(uri);
+  const { provider, model } = parsed;
+  if (provider === 'myflowise') throw new Error('myflowise generation is not implemented');
+  const base = getProviderBaseUrl(parsed);
+  const params = parsed.params ?? new URLSearchParams();
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (provider === 'langfuse-gateway') {
+    headers['x-api-key'] = requiredEnv('LANGFUSE_GATEWAY_KEY');
+    headers['anthropic-version'] = '2023-06-01';
+    headers['langfuse-trace-name'] = label(params.get('trace_name') || 'storytelling');
+    const tags = ['storytelling', ...(params.get('tags') ?? '').split(',').map(t => t.trim()).filter(Boolean)];
+    headers['langfuse-tags'] = [...new Set(tags)].map(label).join(',');
+    for (const [key, header] of [['session_id', 'langfuse-session-id'], ['environment', 'langfuse-environment']]) {
+      const value = params.get(key);
+      if (value) headers[header] = label(value);
+    }
+  } else if (provider === 'openrouter') {
+    headers.authorization = 'Bearer ' + requiredEnv('OPENROUTER_API_KEY');
+  } else if (provider === 'google') {
+    headers['x-goog-api-key'] = process.env.GEMINI_API_KEY || requiredEnv('GOOGLE_API_KEY');
+  }
+
+  async function generateText(prompt: string, options: GenerateOptions = {}): Promise<string> {
+    const messages = [{ role: 'user', content: prompt }];
+    const temperature = options.temperature ?? (params.get('temperature') ? Number(params.get('temperature')) : undefined);
+    const maxTokens = options.maxTokens ?? (params.get('max_tokens') ? Number(params.get('max_tokens')) : undefined);
+    let path: string;
+    let body: object;
+    switch (provider) {
+      case 'langfuse-gateway':
+        path = '/v1/messages';
+        body = { model: model.includes(':') ? model : 'anthropic:' + model, messages,
+          max_tokens: maxTokens ?? 16000, temperature, stop_sequences: options.stopSequences };
+        break;
+      case 'google':
+        path = '/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+        body = { contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature, maxOutputTokens: maxTokens, stopSequences: options.stopSequences, seed: options.seed } };
+        break;
+      case 'ollama':
+        path = '/api/chat';
+        body = { model, messages, stream: false, options: { temperature, num_predict: maxTokens,
+          num_ctx: params.has('num_ctx') ? Number(params.get('num_ctx')) : undefined, stop: options.stopSequences, seed: options.seed } };
+        break;
+      default:
+        path = '/v1/chat/completions';
+        body = { model, messages, temperature, max_tokens: maxTokens, stop: options.stopSequences, seed: options.seed };
+    }
+    const response = await fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!response.ok) throw new Error(`${provider} request failed (HTTP ${response.status})`);
+    const data = await response.json();
+    let text: string | undefined;
+    if (provider === 'langfuse-gateway') {
+      const message = z.object({ stop_reason: z.string().nullish(), content: z.array(z.object({ type: z.string(), text: z.string().optional() })) }).parse(data);
+      if (message.stop_reason === 'max_tokens') throw new Error('Gateway output reached max_tokens before completion');
+      text = message.content.filter(block => block.type === 'text').map(block => block.text).join('');
+    } else if (provider === 'google') {
+      const content = z.object({ parts: z.array(z.object({ text: z.string().optional() })) });
+      text = z.object({ candidates: z.array(z.object({ content })) }).parse(data)
+        .candidates[0]?.content.parts.map(part => part.text).join('');
+    } else {
+      const message = z.object({ content: z.string() });
+      text = provider === 'ollama' ? z.object({ message }).parse(data).message.content :
+        z.object({ choices: z.array(z.object({ message })) }).parse(data).choices[0]?.message.content;
+    }
+    if (typeof text !== 'string' || !text.trim()) throw new Error(`${provider} returned no text`);
+    return text;
+  }
+
+  return {
+    name: provider, generateText,
+    async generateStructured<T>(prompt: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, options?: GenerateOptions): Promise<T> {
+      const instruction = JSON.stringify(zodToJsonSchema(schema));
+      const raw = await generateText(prompt + '\nReturn JSON matching this schema: ' + instruction, options);
+      return schema.parse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')));
+    },
   };
 }

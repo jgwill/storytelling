@@ -168,6 +168,7 @@ export class SessionManager {
    * Load session information.
    */
   loadSessionInfo(sessionId: string): SessionInfo {
+    if (!/^[a-zA-Z0-9._-]+$/.test(sessionId)) throw new Error('Invalid session ID');
     const sessionDir = join(this.baseLogsDir, `Generation_${sessionId}`);
     const sessionFile = join(sessionDir, 'session_info.json');
 
@@ -258,7 +259,7 @@ export class SessionManager {
     return now.toISOString()
       .replace(/[:.]/g, '-')
       .replace('T', '_')
-      .replace('Z', '');
+      .replace('Z', '') + '_' + uuidv4();
   }
 
   private saveSessionInfo(sessionInfo: SessionInfo): void {
