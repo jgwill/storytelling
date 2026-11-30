@@ -1,0 +1,116 @@
+{
+  "schema": "miaco.decompose-settlement/1",
+  "pde": "9b1cf1b6-2e5d-4ae8-95e3-239b1f1d7a90",
+  "engine": "claude",
+  "model": "opus",
+  "yolo": false,
+  "resumed_session": "bd404ecc-65d8-4844-be6c-3f1b1c7ca22b",
+  "generated_at": "2026-11-30T11:50:08.615Z",
+  "prompt": "## Settle what you can, now\n\nYou just decomposed the request of this session. Before a person reads the decomposition, settle what is already answered, so they meet only what is truly theirs.\n\nThe primary intent: create and publish → Python provider in /a/src/storytelling that calls an Anthropic model through the Langfuse Gateway.\n\nRead the working directory: code, READMEs, package manifests, specifications, and the git history (`git log`). Read only; change nothing.\n\nFor each item, choose one status:\n- `settled`: the request's own words, a file or a commit answers it. Give the answer in one or two sentences and the evidence: a path (with `:line` when it helps), a commit hash, or `prompt: \"<the request's words>\"`. An ambiguity the request already answers was not ambiguous: settle it.\n- For an action, `settled` means it is already done, and the evidence shows it done (a commit, a file). Never settle an action because it looks easy.\n- `author`: only the person can answer it: what they want or decided, a name, publishing, deleting, spending money, another person's repository, a relationship between people. Write the one plain question to ask them, answerable in a sentence.\n- `open`: no evidence answers it and it is not the author's either.\n\n### Items\n\n- `ambiguities[0]` (ambiguity): 'gemini-flash-3.8 or something' (suggested: Query the Gemini models list and use the newest flash model it returns)\n- `actionStack[4]` (action): List available Gemini models and pick the current flash model to replace 2.5\n- `actionStack[5]` (action): Run one minimal Gemini call through the existing storytelling path, without generating a full story\n- `actionStack[6]` (action): Write the phase-1 specification proposal: placement options (inside storytelling or /a/src/Miadi/packages/miadi/py/) and integration with the published jgwill/storytelling package\n- `actionStack[7]` (action): Implement the Langfuse Gateway Anthropic provider in storytelling as a reusable module\n- `actionStack[8]` (action): Test the new provider with claude-haiku-5-5 through the gateway\n- `actionStack[9]` (action): Verify a new trace appears in Langfuse project cmkgjoccm032ead07e60y4vcl (WinterSolstice/Engineering)\n- `actionStack[10]` (action): Draft the RISE specification of the provider under /a/src/Miadi/packages/miadi/rispecs/\n- `actionStack[11]` (action): Bump the storytelling version, commit only the edited files, push, and publish the release\n- `actionStack[12]` (action): Report test output, trace id, specification paths and the proposal options\n\n### Answer format\n\nReply with one JSON object and nothing else:\n{\"items\":[{\"ref\":\"<ref>\",\"status\":\"settled\"|\"author\"|\"open\",\"answer\":\"<when settled>\",\"question\":\"<when author>\",\"evidence\":[\"<path[:line]>\",\"<commit>\",\"prompt: \\\"<words>\\\"\"]}]}\nInclude every ref listed above.",
+  "items": [
+    {
+      "ref": "ambiguities[0]",
+      "section": "ambiguity",
+      "text": "'gemini-flash-3.8 or something' (suggested: Query the Gemini models list and use the newest flash model it returns)",
+      "status": "open",
+      "evidence": []
+    },
+    {
+      "ref": "actionStack[4]",
+      "section": "action",
+      "text": "List available Gemini models and pick the current flash model to replace 2.5",
+      "status": "open",
+      "evidence": []
+    },
+    {
+      "ref": "actionStack[5]",
+      "section": "action",
+      "text": "Run one minimal Gemini call through the existing storytelling path, without generating a full story",
+      "status": "open",
+      "evidence": []
+    },
+    {
+      "ref": "actionStack[6]",
+      "section": "action",
+      "text": "Write the phase-1 specification proposal: placement options (inside storytelling or /a/src/Miadi/packages/miadi/py/) and integration with the published jgwill/storytelling package",
+      "status": "settled",
+      "answer": "The proposal is written as O1 (provider in the `miadi` umbrella, consumers use an extra, shipped), O2 (a leaf distribution `miadi-llm`) and O3 (each consumer holds its own adapter), with a recommendation to keep O1. STATUS.md lists Guillaume's choice among the three as not yet made.",
+      "evidence": [
+        "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md:112",
+        "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md:131",
+        "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md",
+        "bf12ed33"
+      ]
+    },
+    {
+      "ref": "actionStack[7]",
+      "section": "action",
+      "text": "Implement the Langfuse Gateway Anthropic provider in storytelling as a reusable module",
+      "status": "settled",
+      "answer": "`get_llm_from_uri(\"langfuse-gateway://<model-id>\")` returns a ChatAnthropic on the gateway's Anthropic route. It is built by `miadi.llm` in miadi 0.2.0 (on PyPI) and installed through the new `storytelling[gateway]` extra.",
+      "evidence": [
+        "0dbc7ff",
+        "bf12ed33",
+        "/a/src/storytelling/storytelling/llm_providers.py",
+        "/a/src/Miadi/packages/miadi/py/src/miadi/llm/gateway.py"
+      ]
+    },
+    {
+      "ref": "actionStack[8]",
+      "section": "action",
+      "text": "Test the new provider with claude-haiku-5-5 through the gateway",
+      "status": "settled",
+      "answer": "claude-haiku-5-5 answered live through the gateway from the SDK, from ChatAnthropic and from storytelling's get_llm_from_uri. Unit tests sit beside each package.",
+      "evidence": [
+        "0dbc7ff",
+        "/a/src/storytelling/tests/test_llm_providers_gateway.py",
+        "/a/src/Miadi/packages/miadi/py/tests/test_llm_gateway.py",
+        "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md:11"
+      ]
+    },
+    {
+      "ref": "actionStack[9]",
+      "section": "action",
+      "text": "Verify a new trace appears in Langfuse project cmkgjoccm032ead07e60y4vcl (WinterSolstice/Engineering)",
+      "status": "settled",
+      "answer": "Each call is a generation in project cmkgjoccm032ead07e60y4vcl. The `langfuse-trace-id` header matched the stored trace miadi-tracing://eng/trace/e89531abbe368bd25ba2e5a2d6d7977a.",
+      "evidence": [
+        "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md:12",
+        "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/05-export.md:31",
+        "0dbc7ff"
+      ]
+    },
+    {
+      "ref": "actionStack[10]",
+      "section": "action",
+      "text": "Draft the RISE specification of the provider under /a/src/Miadi/packages/miadi/rispecs/",
+      "status": "settled",
+      "answer": "The RISE topic is drafted at packages/miadi/rispecs/llm-gateway/ (reverse-engineer, intent, spec, export, kin, status) and committed locally in bf12ed33. That commit is not on any remote yet: Miadi main is 3 ahead and 7 behind origin, so the rise://jgwill/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md address cited in storytelling does not resolve on GitHub.",
+      "evidence": [
+        "bf12ed33",
+        "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md",
+        "/a/src/Miadi/packages/miadi/rispecs/README.rise.md"
+      ]
+    },
+    {
+      "ref": "actionStack[11]",
+      "section": "action",
+      "text": "Bump the storytelling version, commit only the edited files, push, and publish the release",
+      "status": "settled",
+      "answer": "storytelling is bumped to 1.0.1, committed, pushed (main equals origin/main), tagged v1.0.1 on origin and published on PyPI. It carries the never-published 1.0.0 entries.",
+      "evidence": [
+        "0dbc7ff",
+        "e6142bf",
+        "refs/tags/v1.0.1 on origin",
+        "/a/src/storytelling/CHANGELOG.md (## [1.0.1] - 2026-11-30)"
+      ]
+    },
+    {
+      "ref": "actionStack[12]",
+      "section": "action",
+      "text": "Report test output, trace id, specification paths and the proposal options",
+      "status": "open",
+      "evidence": []
+    }
+  ]
+}

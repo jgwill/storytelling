@@ -316,37 +316,71 @@
         "text": "Write the phase-1 specification proposal: placement options (inside storytelling or /a/src/Miadi/packages/miadi/py/) and integration with the published jgwill/storytelling package",
         "direction": "east",
         "dependency": "Study /a/src/Miadi/packages/llmops for the gateway request shape, model naming and trace attribution",
-        "completed": false
+        "completed": true,
+        "evidence": [
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md:112",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md:131",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md",
+          "bf12ed33"
+        ]
       },
       {
         "text": "Implement the Langfuse Gateway Anthropic provider in storytelling as a reusable module",
         "direction": "north",
         "dependency": "Study /a/src/Miadi/packages/llmops for the gateway request shape, model naming and trace attribution",
-        "completed": false
+        "completed": true,
+        "evidence": [
+          "0dbc7ff",
+          "bf12ed33",
+          "/a/src/storytelling/storytelling/llm_providers.py",
+          "/a/src/Miadi/packages/miadi/py/src/miadi/llm/gateway.py"
+        ]
       },
       {
         "text": "Test the new provider with claude-haiku-5-5 through the gateway",
         "direction": "west",
         "dependency": "Implement the Langfuse Gateway Anthropic provider in storytelling as a reusable module",
-        "completed": false
+        "completed": true,
+        "evidence": [
+          "0dbc7ff",
+          "/a/src/storytelling/tests/test_llm_providers_gateway.py",
+          "/a/src/Miadi/packages/miadi/py/tests/test_llm_gateway.py",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md:11"
+        ]
       },
       {
         "text": "Verify a new trace appears in Langfuse project cmkgjoccm032ead07e60y4vcl (WinterSolstice/Engineering)",
         "direction": "west",
         "dependency": "Test the new provider with claude-haiku-5-5 through the gateway",
-        "completed": false
+        "completed": true,
+        "evidence": [
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md:12",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/05-export.md:31",
+          "0dbc7ff"
+        ]
       },
       {
         "text": "Draft the RISE specification of the provider under /a/src/Miadi/packages/miadi/rispecs/",
         "direction": "north",
         "dependency": "Implement the Langfuse Gateway Anthropic provider in storytelling as a reusable module",
-        "completed": false
+        "completed": true,
+        "evidence": [
+          "bf12ed33",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md",
+          "/a/src/Miadi/packages/miadi/rispecs/README.rise.md"
+        ]
       },
       {
         "text": "Bump the storytelling version, commit only the edited files, push, and publish the release",
         "direction": "north",
         "dependency": "Verify a new trace appears in Langfuse project cmkgjoccm032ead07e60y4vcl (WinterSolstice/Engineering)",
-        "completed": false
+        "completed": true,
+        "evidence": [
+          "0dbc7ff",
+          "e6142bf",
+          "refs/tags/v1.0.1 on origin",
+          "/a/src/storytelling/CHANGELOG.md (## [1.0.1] - 2026-11-30)"
+        ]
       },
       {
         "text": "Report test output, trace id, specification paths and the proposal options",
@@ -370,13 +404,14 @@
   "pde_dir": "/a/src/storytelling/.pde/2611300631--9b1cf1b6-2e5d-4ae8-95e3-239b1f1d7a90",
   "settlement": {
     "runs": [
-      "settlements/261130063537.json"
+      "settlements/261130063537.json",
+      "settlements/261130065008.json"
     ],
-    "settled_at": "2026-11-30T11:35:37.991Z",
+    "settled_at": "2026-11-30T11:50:08.615Z",
     "counts": {
-      "settled": 13,
+      "settled": 19,
       "author": 0,
-      "open": 10
+      "open": 4
     },
     "items": [
       {
@@ -430,7 +465,7 @@
         ]
       },
       {
-        "ref": "ambiguities[4]",
+        "ref": "ambiguities[0]",
         "section": "ambiguity",
         "text": "'gemini-flash-3.8 or something' (suggested: Query the Gemini models list and use the newest flash model it returns)",
         "status": "open",
@@ -561,43 +596,77 @@
         "ref": "actionStack[6]",
         "section": "action",
         "text": "Write the phase-1 specification proposal: placement options (inside storytelling or /a/src/Miadi/packages/miadi/py/) and integration with the published jgwill/storytelling package",
-        "status": "open",
-        "evidence": []
+        "status": "settled",
+        "answer": "The proposal is written as O1 (provider in the `miadi` umbrella, consumers use an extra, shipped), O2 (a leaf distribution `miadi-llm`) and O3 (each consumer holds its own adapter), with a recommendation to keep O1. STATUS.md lists Guillaume's choice among the three as not yet made.",
+        "evidence": [
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md:112",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md:131",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md",
+          "bf12ed33"
+        ]
       },
       {
         "ref": "actionStack[7]",
         "section": "action",
         "text": "Implement the Langfuse Gateway Anthropic provider in storytelling as a reusable module",
-        "status": "open",
-        "evidence": []
+        "status": "settled",
+        "answer": "`get_llm_from_uri(\"langfuse-gateway://<model-id>\")` returns a ChatAnthropic on the gateway's Anthropic route. It is built by `miadi.llm` in miadi 0.2.0 (on PyPI) and installed through the new `storytelling[gateway]` extra.",
+        "evidence": [
+          "0dbc7ff",
+          "bf12ed33",
+          "/a/src/storytelling/storytelling/llm_providers.py",
+          "/a/src/Miadi/packages/miadi/py/src/miadi/llm/gateway.py"
+        ]
       },
       {
         "ref": "actionStack[8]",
         "section": "action",
         "text": "Test the new provider with claude-haiku-5-5 through the gateway",
-        "status": "open",
-        "evidence": []
+        "status": "settled",
+        "answer": "claude-haiku-5-5 answered live through the gateway from the SDK, from ChatAnthropic and from storytelling's get_llm_from_uri. Unit tests sit beside each package.",
+        "evidence": [
+          "0dbc7ff",
+          "/a/src/storytelling/tests/test_llm_providers_gateway.py",
+          "/a/src/Miadi/packages/miadi/py/tests/test_llm_gateway.py",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md:11"
+        ]
       },
       {
         "ref": "actionStack[9]",
         "section": "action",
         "text": "Verify a new trace appears in Langfuse project cmkgjoccm032ead07e60y4vcl (WinterSolstice/Engineering)",
-        "status": "open",
-        "evidence": []
+        "status": "settled",
+        "answer": "Each call is a generation in project cmkgjoccm032ead07e60y4vcl. The `langfuse-trace-id` header matched the stored trace miadi-tracing://eng/trace/e89531abbe368bd25ba2e5a2d6d7977a.",
+        "evidence": [
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/STATUS.md:12",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/05-export.md:31",
+          "0dbc7ff"
+        ]
       },
       {
         "ref": "actionStack[10]",
         "section": "action",
         "text": "Draft the RISE specification of the provider under /a/src/Miadi/packages/miadi/rispecs/",
-        "status": "open",
-        "evidence": []
+        "status": "settled",
+        "answer": "The RISE topic is drafted at packages/miadi/rispecs/llm-gateway/ (reverse-engineer, intent, spec, export, kin, status) and committed locally in bf12ed33. That commit is not on any remote yet: Miadi main is 3 ahead and 7 behind origin, so the rise://jgwill/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md address cited in storytelling does not resolve on GitHub.",
+        "evidence": [
+          "bf12ed33",
+          "/a/src/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md",
+          "/a/src/Miadi/packages/miadi/rispecs/README.rise.md"
+        ]
       },
       {
         "ref": "actionStack[11]",
         "section": "action",
         "text": "Bump the storytelling version, commit only the edited files, push, and publish the release",
-        "status": "open",
-        "evidence": []
+        "status": "settled",
+        "answer": "storytelling is bumped to 1.0.1, committed, pushed (main equals origin/main), tagged v1.0.1 on origin and published on PyPI. It carries the never-published 1.0.0 entries.",
+        "evidence": [
+          "0dbc7ff",
+          "e6142bf",
+          "refs/tags/v1.0.1 on origin",
+          "/a/src/storytelling/CHANGELOG.md (## [1.0.1] - 2026-11-30)"
+        ]
       },
       {
         "ref": "actionStack[12]",
