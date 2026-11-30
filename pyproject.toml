@@ -69,6 +69,10 @@ local-ml = [
 google = [
     "langchain-google-genai>=0.0.6",
 ]
+# Claude through the Langfuse AI Gateway: langfuse-gateway://claude-haiku-5-5
+gateway = [
+    "miadi[langchain]>=0.2.0",
+]
 # openrouter integration removed - langchain-openrouter not available on PyPI
 
 # Performance and deployment options

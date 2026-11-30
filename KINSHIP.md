@@ -41,6 +41,9 @@
   - `/a/src/IAIP/app` — downstream consumer: two Next.js apps (ceremonial-technology, relational-science) — future integration target
   - `/workspace/jgwill/medicine-wheel/src/` — Four Directions / Medicine Wheel reference implementation
 
+- **Providers it relies on**:
+  - `miadi.llm` (PyPI `miadi`, `jgwill/Miadi` `packages/miadi/py`) — Claude through the Langfuse AI Gateway, behind the `langfuse-gateway://` scheme and the `storytelling[gateway]` extra. Its contract: `rise://jgwill/Miadi/packages/miadi/rispecs/llm-gateway/llm-gateway.spec.md`. A change there is made there first, then picked up here.
+
 ---
 
 ## 3. Human and More‑than‑Human Accountabilities

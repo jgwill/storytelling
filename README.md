@@ -48,6 +48,11 @@ storytelling --prompt prompt.txt \
 # With Google Gemini
 storytelling --prompt prompt.txt \
   --initial-outline-model "google://gemini-2.5-flash"
+
+# With Claude through the Langfuse AI Gateway: pip install 'storytelling[gateway]',
+# set LANGFUSE_GATEWAY_HOST and LANGFUSE_GATEWAY_KEY. Every call is a Langfuse trace.
+storytelling --prompt prompt.txt \
+  --initial-outline-model "langfuse-gateway://claude-haiku-5-5?session_id=my-story"
 ```
 
 ## Key Features
@@ -56,6 +61,7 @@ storytelling --prompt prompt.txt \
 - Google (Gemini, PaLM)
 - Ollama (local models)
 - OpenRouter (community models)
+- Claude through the Langfuse AI Gateway (`langfuse-gateway://`, traced in Langfuse)
 - Custom endpoints
 
 **Knowledge-Aware Generation**
