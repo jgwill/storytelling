@@ -8,16 +8,33 @@
 
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'node:path';
 import { writeSampleGlossary } from '../style-glossary.js';
 import { runStorySession } from '../generation-session.js';
+import { initialWorkflowState, type WorkflowState } from '../generation.js';
+import { storyDocumentSource, writeChaptersBack } from '../story-document.js';
+import type { StoryDocument } from '@miadi/story-format';
 import { 
   SessionManager,
   VERSION,
   getModelUriExamples,
   suggestModelCombination,
 } from '../index.js';
+
+/** After a session that started from a story document: write the document with its components filled. */
+function finishStoryDocument(manager: SessionManager, sessionId: string): string | undefined {
+  const session = manager.loadSessionInfo(sessionId);
+  const first = session.checkpoints[0];
+  const last = session.checkpoints.at(-1);
+  if (!first || !last) return undefined;
+  const held = manager.loadSessionState(sessionId, first.checkpointId).storyDocument as
+    { story: StoryDocument; componentIds: string[]; out: string } | undefined;
+  if (!held) return undefined;
+  const done = manager.loadSessionState(sessionId, last.checkpointId).workflow as WorkflowState;
+  writeFileSync(held.out, JSON.stringify(writeChaptersBack(held.story, held.componentIds, done.chapters), null, 2) + '\n');
+  return held.out;
+}
 
 const program = new Command();
 
@@ -29,6 +46,9 @@ program
 // Generate story command (default)
 program
   .option('-p, --prompt <file>', 'Path to prompt file')
+  .option('--story <file>', 'Story document (JSON, @miadi/story-format) to write from, in place of --prompt')
+  .option('--story-out <file>', 'Where to write the story document with its components filled')
+  .option('--story-rewrite', 'Write every component again, including those that already have content')
   .option('-o, --output <file>', 'Output file path')
   .option('--model <uri>', 'Shared model for every generation stage')
   .option('--eval-model <uri>', 'Model for chapter critique')
@@ -173,7 +193,7 @@ program.action(async (options) => {
 
   const config = Object.fromEntries(Object.entries(options).filter(([key]) =>
     program.getOptionValueSource(key) === 'cli' &&
-    !['prompt', 'output', 'resume', 'resumeFromNode', 'chapterRevision', 'styleGlossary'].includes(key)));
+    !['prompt', 'story', 'storyOut', 'storyRewrite', 'output', 'resume', 'resumeFromNode', 'chapterRevision', 'styleGlossary'].includes(key)));
   if (options.chapterRevision === false) config.noChapterRevision = true;
   if (options.styleGlossary) config.styleGlossaryPath = resolve(options.styleGlossary);
   if (options.knowledgeBasePath) config.knowledgeBasePath = resolve(options.knowledgeBasePath);
@@ -185,10 +205,44 @@ program.action(async (options) => {
       const session = sessionManager.loadSessionInfo(options.resume);
       await runStorySession(sessionManager, options.resume, options.resumeFromNode, config);
       console.log(`Wrote ${session.outputFile}`);
+      const storyOut = finishStoryDocument(sessionManager, options.resume);
+      if (storyOut) console.log(`Wrote ${storyOut}`);
     } catch (e) {
       console.error(chalk.red(`Error resuming session: ${(e as Error).message}`));
       process.exit(1);
     }
+    return;
+  }
+
+  // A story document as the source: its components are the plan, and the chapters are written back into them.
+  if (options.story) {
+    if (!existsSync(options.story)) {
+      console.error(chalk.red(`Error: Story document '${options.story}' not found`));
+      process.exit(1);
+    }
+    const storyFile = resolve(options.story);
+    const outputFile = resolve(options.output ?? `story_output_${Date.now()}.md`);
+    const storyOut = resolve(options.storyOut ?? outputFile.replace(/\.md$/i, '') + '.story.json');
+    if (storyOut === storyFile) {
+      console.error(chalk.red('Error: --story-out names the story document itself. The source is never overwritten.'));
+      process.exit(1);
+    }
+    let source;
+    try {
+      source = storyDocumentSource(JSON.parse(readFileSync(storyFile, 'utf8')), { rewrite: Boolean(options.storyRewrite) });
+    } catch (e) {
+      console.error(chalk.red(`Error reading story document: ${(e as Error).message}`));
+      process.exit(1);
+    }
+    const sessionId = sessionManager.createSession({ promptFile: storyFile, outputFile, config });
+    const workflow = initialWorkflowState({ plan: source.plan, chapters: [] });
+    sessionManager.saveCheckpoint(sessionId, 'generate_initial_outline',
+      { prompt: source.prompt, workflow, storyDocument: { story: source.story, componentIds: source.componentIds, out: storyOut } },
+      {}, { workflow: { next: workflow.next } });
+    console.log(`Session: ${sessionId}`);
+    await runStorySession(sessionManager, sessionId);
+    console.log(`Wrote ${outputFile}`);
+    console.log(`Wrote ${finishStoryDocument(sessionManager, sessionId)}`);
     return;
   }
 

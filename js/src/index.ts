@@ -9,6 +9,8 @@ export type { KnowledgeRetriever, EmbedTexts, RetrievalOptions } from './knowled
 export { loadStyleGlossary, writeSampleGlossary } from './style-glossary.js';
 export { runStorySession } from './generation-session.js';
 export { generateStory } from './generation.js';
+export { generateFromStoryDocument, storyDocumentSource, writeChaptersBack } from './story-document.js';
+export type { StoryDocumentSource, StoryDocumentSourceOptions } from './story-document.js';
 export type { GenerationOptions, GenerationState } from './generation.js';
 
 // Core exports
@@ -203,4 +205,4 @@ export {
 } from './types.js';
 
 // Package version
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
