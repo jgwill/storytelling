@@ -6,7 +6,7 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'fs';
+import { readFileSync, writeFileSync, renameSync, rmSync, existsSync, mkdirSync, readdirSync, statSync } from 'fs';
 import { join, dirname } from 'path';
 import type { 
   SessionInfo, 
@@ -60,7 +60,8 @@ export class SessionManager {
     sessionId: string,
     nodeName: WorkflowNode,
     state: Record<string, unknown>,
-    metadata: Record<string, unknown> = {}
+    metadata: Record<string, unknown> = {},
+    summary?: Record<string, unknown>,
   ): void {
     const sessionInfo = this.loadSessionInfo(sessionId);
     const checkpointId = `${nodeName}_${sessionInfo.checkpoints.length}`;
@@ -79,7 +80,7 @@ export class SessionManager {
     writeFileSync(checkpointFile, JSON.stringify(checkpoint, null, 2));
 
     // Update session info
-    sessionInfo.checkpoints.push(checkpoint);
+    sessionInfo.checkpoints.push(summary ? { ...checkpoint, state: summary } : checkpoint);
     sessionInfo.lastCheckpoint = checkpointId;
     this.saveSessionInfo(sessionInfo);
   }
@@ -221,6 +222,9 @@ export class SessionManager {
 
     const lastCheckpoint = checkpoints[checkpoints.length - 1];
 
+    const workflow = lastCheckpoint.state.workflow as { next?: WorkflowNode | 'done' } | undefined;
+    if (workflow?.next) return workflow.next === 'done' ? 'generate_final_story' : workflow.next;
+
     // Special case for chapter iteration
     if (lastCheckpoint.nodeName === 'increment_chapter_index') {
       const state = lastCheckpoint.state as {
@@ -238,6 +242,10 @@ export class SessionManager {
 
     // Node progression mapping
     const resumeMapping: Record<WorkflowNode, WorkflowNode> = {
+      'extract_base_context': 'generate_story_elements',
+      'plan_chapter_scenes': 'generate_single_chapter_scene_by_scene',
+      'revise_buzz_terms': 'critique_chapter',
+      'translate_story': 'generate_final_story',
       'generate_story_elements': 'generate_initial_outline',
       'generate_initial_outline': 'determine_chapter_count',
       'determine_chapter_count': 'generate_single_chapter_scene_by_scene',
@@ -266,7 +274,13 @@ export class SessionManager {
     const sessionDir = join(this.baseLogsDir, `Generation_${sessionInfo.sessionId}`);
     const sessionFile = join(sessionDir, 'session_info.json');
     this.ensureDir(sessionDir);
-    writeFileSync(sessionFile, JSON.stringify(sessionInfo, null, 2));
+    const temporary = sessionFile + '.' + uuidv4() + '.tmp';
+    try {
+      writeFileSync(temporary, JSON.stringify(sessionInfo, null, 2), { flag: 'wx' });
+      renameSync(temporary, sessionFile);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
   }
 
   private loadSessionInfoFromFile(sessionFile: string): SessionInfo {

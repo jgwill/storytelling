@@ -10,6 +10,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { existsSync } from 'fs';
 import { resolve } from 'node:path';
+import { writeSampleGlossary } from '../style-glossary.js';
 import { runStorySession } from '../generation-session.js';
 import { 
   SessionManager,
@@ -46,6 +47,24 @@ program
   .option('--revision-model <uri>', 'Model for final revision')
   .option('--knowledge-base-path <path>', 'Path to knowledge base')
   .option('--embedding-model <uri>', 'Embedding model for RAG')
+  .option('--ollama-base-url <url>', 'Ollama embedding server')
+  .option('--outline-rag-top-k <n>', 'Outline retrieval result count', Number)
+  .option('--chapter-rag-top-k <n>', 'Chapter retrieval result count', Number)
+  .option('--outline-context-max-tokens <n>', 'Outline context budget', Number)
+  .option('--chapter-context-max-tokens <n>', 'Chapter context budget', Number)
+  .option('--outline-rag-similarity-threshold <n>', 'Minimum outline cosine similarity', Number)
+  .option('--outline-rag-enabled', 'Retrieve outline context')
+  .option('--no-outline-rag-enabled', 'Skip outline retrieval')
+  .option('--chapter-rag-enabled', 'Retrieve chapter context')
+  .option('--no-chapter-rag-enabled', 'Skip chapter retrieval')
+  .option('--style-glossary <path>', 'Python-compatible YAML style glossary')
+  .option('--init-style-glossary [path]', 'Write a sample YAML glossary')
+  .option('--enable-buzz-term-revision', 'Apply glossary revision')
+  .option('--no-enable-buzz-term-revision', 'Skip glossary revision')
+  .option('--scene-generation-pipeline', 'Draft individual scenes')
+  .option('--no-scene-generation-pipeline', 'Draft a whole chapter using its stage four model')
+  .option('--no-chapter-revision', 'Skip chapter critique and revision')
+  .option('--chapter-min-revisions <n>', 'Minimum chapter revision passes', Number)
   .option('--chapter-max-revisions <n>', 'Max revisions per chapter', '3')
   .option('--expand-outline', 'Expand outline', true)
   .option('--no-expand-outline', 'Do not expand outline')
@@ -57,12 +76,20 @@ program
   .option('--list-sessions', 'List available sessions')
   .option('--session-info <id>', 'Show information about a session')
   .option('--resume <id>', 'Resume from session ID')
-  .option('--resume-from-node <node>', 'Reserved for Python graph checkpoints')
+  .option('--resume-from-node <node>', 'Replay the most recent saved entry to a named node')
   .option('--migrate-session <id>', 'Migrate existing session to new format');
 
 // Main action
 program.action(async (options) => {
   const sessionManager = new SessionManager();
+
+  if (options.initStyleGlossary) {
+    const path = options.initStyleGlossary === true ? 'style_glossary.yaml' : options.initStyleGlossary;
+    writeSampleGlossary(path);
+    console.log(`Wrote ${path}`);
+    return;
+  }
+  if (options.resumeFromNode && !options.resume) throw new Error('--resume-from-node requires --resume');
 
   // Handle --list-sessions
   if (options.listSessions) {
@@ -144,12 +171,19 @@ program.action(async (options) => {
     return;
   }
 
+  const config = Object.fromEntries(Object.entries(options).filter(([key]) =>
+    program.getOptionValueSource(key) === 'cli' &&
+    !['prompt', 'output', 'resume', 'resumeFromNode', 'chapterRevision', 'styleGlossary'].includes(key)));
+  if (options.chapterRevision === false) config.noChapterRevision = true;
+  if (options.styleGlossary) config.styleGlossaryPath = resolve(options.styleGlossary);
+  if (options.knowledgeBasePath) config.knowledgeBasePath = resolve(options.knowledgeBasePath);
+  if (config.chapterMaxRevisions !== undefined) config.chapterMaxRevisions = Number(config.chapterMaxRevisions);
+
   // Handle --resume
   if (options.resume) {
     try {
       const session = sessionManager.loadSessionInfo(options.resume);
-      if (options.resumeFromNode) throw new Error('JS resumes at the last completed chapter. Use --resume <id> alone.');
-      await runStorySession(sessionManager, options.resume);
+      await runStorySession(sessionManager, options.resume, options.resumeFromNode, config);
       console.log(`Wrote ${session.outputFile}`);
     } catch (e) {
       console.error(chalk.red(`Error resuming session: ${(e as Error).message}`));
@@ -177,11 +211,10 @@ program.action(async (options) => {
     process.exit(1);
   }
 
-  if (options.knowledgeBasePath || options.embeddingModel) throw new Error('Knowledge-base retrieval requires the Python workflow');
   const outputFile = resolve(options.output ?? `story_output_${Date.now()}.md`);
   const sessionId = sessionManager.createSession({
     promptFile: resolve(options.prompt), outputFile,
-    config: { ...options, chapterMaxRevisions: Number(options.chapterMaxRevisions) },
+    config,
   });
   console.log(`Session: ${sessionId}`);
   await runStorySession(sessionManager, sessionId);

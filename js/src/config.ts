@@ -143,7 +143,8 @@ export function isValidModelUri(uri: string): boolean {
 
 /** Create configuration from partial options */
 export function createConfig(options: Partial<StorytellingConfig> = {}): StorytellingConfig {
-  const config = { ...DEFAULT_CONFIG, ...options };
+  const supplied = Object.entries(options).filter(([, value]) => value !== undefined);
+  const config: StorytellingConfig = { ...DEFAULT_CONFIG, ...Object.fromEntries(supplied) };
   
   // Apply default style glossary if buzz term revision is enabled
   if (config.enableBuzzTermRevision && !config.styleGlossary) {

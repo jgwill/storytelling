@@ -181,7 +181,7 @@ Generate the chapter content now:"""
                 logger.info(f"Generating chapter {index + 1}...")
 
             # Generate the chapter
-            rough_chapter = llm.invoke(chapter_prompt).content
+            rough_chapter = StrOutputParser().invoke(llm.invoke(chapter_prompt))
 
             if logger:
                 logger.save_interaction(
@@ -346,7 +346,7 @@ def revise_buzz_terms_node(state: StoryState) -> dict:
                 _Alternatives=alternatives_str or "Use contextually appropriate alternatives",
             )
             
-            revised_chapter = llm.invoke(prompt).content
+            revised_chapter = StrOutputParser().invoke(llm.invoke(prompt))
             
             if logger:
                 # Log the revision
@@ -455,7 +455,7 @@ def critique_chapter_node(state: StoryState) -> dict:
             else:
                 prompt = prompts.CRITIC_CHAPTER_PROMPT.format_messages(_Chapter=current_chapter)
             
-            feedback = llm.invoke(prompt).content
+            feedback = StrOutputParser().invoke(llm.invoke(prompt))
 
             if logger:
                 logger.save_interaction(
@@ -516,7 +516,7 @@ def check_chapter_complete_node(state: StoryState) -> dict:
             import json
             llm = get_llm_from_uri(config.chapter_revision_model)
             prompt = prompts.CHAPTER_COMPLETE_PROMPT.format_messages(_Chapter=current_chapter)
-            response = llm.invoke(prompt).content
+            response = StrOutputParser().invoke(llm.invoke(prompt))
 
             # Parse JSON response
             try:
@@ -628,7 +628,7 @@ Original Feedback:
                     _Feedback=feedback
                 )
             
-            revised_chapter = llm.invoke(prompt).content
+            revised_chapter = StrOutputParser().invoke(llm.invoke(prompt))
 
             if logger:
                 logger.save_interaction(
@@ -785,7 +785,7 @@ def generate_story_elements_node(state: StoryState) -> dict:
             prompt = prompts.STORY_ELEMENTS_PROMPT.format_messages(
                 _OutlinePrompt=state["initial_prompt"]
             )
-            story_elements = llm.invoke(prompt).content
+            story_elements = StrOutputParser().invoke(llm.invoke(prompt))
             logger.save_interaction(
                 "01_StoryElements",
                 [p.dict() for p in prompt] + [{"content": story_elements}],
@@ -913,7 +913,7 @@ def generate_initial_outline_node(state: StoryState) -> dict:
             # Generate outline using the correct prompt template
             prompt_template = prompts.INITIAL_OUTLINE_PROMPT
             prompt = prompt_template.format_messages(**context)
-            outline = llm.invoke(prompt).content
+            outline = StrOutputParser().invoke(llm.invoke(prompt))
             logger.save_interaction(
                 "02_InitialOutline", [p.dict() for p in prompt] + [{"content": outline}]
             )

@@ -18,6 +18,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { VERSION } from '../index.js';
 import { runStorySession } from '../generation-session.js';
 import type { ToolHandler, ToolDefinition, ToolResult } from '../types.js';
 import { SessionManager } from '../session-manager.js';
@@ -34,7 +35,7 @@ const sessionManager = new SessionManager(process.env.STORYTELLING_LOGS_DIR ?? '
  */
 export function createStorytellingServer(): Server {
   const server = new Server(
-    { name: 'storytellingjs-mcp', version: '0.1.0' },
+    { name: 'storytellingjs-mcp', version: VERSION },
     { capabilities: { tools: {}, resources: {} } }
   );
 
@@ -147,6 +148,34 @@ function registerStoryGenerationTools(): void {
         prompt_file: { type: 'string', description: 'Path to prompt file' },
         output_file: { type: 'string', description: 'Output file path (optional)' },
         model: { type: 'string', description: 'Shared model URI for all stages' },
+        knowledge_base_path: { type: 'string', description: 'Directory of Markdown sources' },
+        embedding_model: { type: 'string', description: 'Embedding model for knowledge retrieval' },
+        ollama_base_url: { type: 'string', description: 'Ollama embedding server' },
+        style_glossary_path: { type: 'string', description: 'YAML style glossary' },
+        enable_buzz_term_revision: { type: 'boolean', description: 'Revise chapters using the style glossary' },
+        chapter_s1_model: { type: 'string', description: 'Model for scene one' },
+        chapter_s2_model: { type: 'string', description: 'Model for scene two' },
+        chapter_s3_model: { type: 'string', description: 'Model for scene three' },
+        chapter_s4_model: { type: 'string', description: 'Model for scene four or a whole chapter' },
+        chapter_revision_model: { type: 'string', description: 'Model for chapter revisions' },
+        eval_model: { type: 'string', description: 'Model for critique' },
+        checker_model: { type: 'string', description: 'Model for completion checks' },
+        revision_model: { type: 'string', description: 'Model for final edit' },
+        translator_model: { type: 'string', description: 'Model for translation' },
+        translate: { type: 'string', description: 'Target language' },
+        translate_prompt: { type: 'string', description: 'Translation instructions' },
+        enable_final_edit_pass: { type: 'boolean', description: 'Edit the completed manuscript' },
+        mock_mode: { type: 'boolean', description: 'Use offline test responses for generation' },
+        scene_generation_pipeline: { type: 'boolean', description: 'Draft individual scenes' },
+        no_chapter_revision: { type: 'boolean', description: 'Skip critique and revision' },
+        outline_rag_enabled: { type: 'boolean', description: 'Retrieve sources for planning' },
+        outline_rag_similarity_threshold: { type: 'number', description: 'Minimum outline cosine similarity' },
+        outline_rag_top_k: { type: 'number', description: 'Maximum outline retrieval results' },
+        outline_context_max_tokens: { type: 'number', description: 'Outline retrieval token budget' },
+        chapter_rag_enabled: { type: 'boolean', description: 'Retrieve sources for chapters' },
+        chapter_rag_top_k: { type: 'number', description: 'Maximum chapter retrieval results' },
+        chapter_context_max_tokens: { type: 'number', description: 'Chapter retrieval token budget' },
+        chapter_min_revisions: { type: 'number', description: 'Minimum chapter revisions' },
         initial_outline_model: { type: 'string', description: 'Model URI for initial outline' },
         chapter_outline_model: { type: 'string', description: 'Model URI for chapter outline' },
         chapter_max_revisions: { type: 'number', description: 'Max revisions per chapter' },
@@ -258,8 +287,7 @@ function registerSessionManagementTools(): void {
     },
   }, async (args) => {
     const sessionId = args.session_id as string;
-    if (args.resume_from_node) throw new Error('JS resumes at the last completed chapter');
-    await runStorySession(sessionManager, sessionId);
+    await runStorySession(sessionManager, sessionId, args.resume_from_node as string | undefined);
     return [{ type: 'text' as const, text: `Completed session ${sessionId}` }];
   });
 }

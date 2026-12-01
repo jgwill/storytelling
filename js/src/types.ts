@@ -19,6 +19,10 @@ export type ModelProvider = 'google' | 'ollama' | 'openrouter' | 'myflowise' | '
 
 /** Workflow node names */
 export type WorkflowNode = 
+  | 'extract_base_context'
+  | 'plan_chapter_scenes'
+  | 'revise_buzz_terms'
+  | 'translate_story'
   | 'generate_story_elements'
   | 'generate_initial_outline'
   | 'determine_chapter_count'

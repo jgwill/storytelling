@@ -98,6 +98,16 @@ INITIAL_OUTLINE_PROMPT = ChatPromptTemplate.from_template(
 {StoryElements}
 </ELEMENTS>
 
+<AUTHOR_INSTRUCTIONS>
+{_BaseContext}
+</AUTHOR_INSTRUCTIONS>
+
+<KNOWLEDGE_CONTEXT>
+{rag_context}
+</KNOWLEDGE_CONTEXT>
+
+Follow the requested chapter count and length. Use the supplied source details as story facts.
+
 As you write, remember to ask yourself the following questions:
     - What is the conflict?
     - Who are the characters (at least two characters)?
@@ -113,7 +123,7 @@ Make sure to add lots of detail as you write.
 
 Also, include information about the different characters, and how they change over the course of the story.
 We want to have rich and complex character development!"""
-)
+).partial(_BaseContext="", rag_context="")
 
 OUTLINE_REVISION_PROMPT = ChatPromptTemplate.from_template(
     """Please revise the following outline:

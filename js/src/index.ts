@@ -4,6 +4,10 @@
  * TypeScript story generation library with CLI and MCP server.
  */
 
+export { createKnowledgeRetriever, createEmbedder } from './knowledge-base.js';
+export type { KnowledgeRetriever, EmbedTexts, RetrievalOptions } from './knowledge-base.js';
+export { loadStyleGlossary, writeSampleGlossary } from './style-glossary.js';
+export { runStorySession } from './generation-session.js';
 export { generateStory } from './generation.js';
 export type { GenerationOptions, GenerationState } from './generation.js';
 

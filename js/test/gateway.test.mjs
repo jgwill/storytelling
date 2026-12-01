@@ -31,10 +31,11 @@ test('installed CLI contract sends gateway messages and resumes after a failed c
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const requests = [];
   const responses = [
+    "Use two chapters", "River story",
     JSON.stringify({ title: 'River', chapters: [{ title: 'One', outline: 'Arrival' }, { title: 'Two', outline: 'Home' }] }),
     '{"scenes":["Morning","Evening"]}', 'First scene.', 'Second scene.',
     '{"scenes":["Homecoming"]}', null,
-    '{"scenes":["Homecoming"]}', 'Home again.',
+    'Home again.',
   ];
   const server = createServer(async (req, res) => {
     let raw = '';
@@ -52,7 +53,7 @@ test('installed CLI contract sends gateway messages and resumes after a failed c
   const model = 'langfuse-gateway://claude?max_tokens=512&temperature=0&session_id=42&trace_name=river&tags=storytelling,draft&environment=t%C3%A9st';
   let session;
   await assert.rejects(run('--model', model, '--chapter-s2-model', 'langfuse-gateway://other:scene',
-    '--prompt', 'prompt', '--output', 'story.md', '--chapter-max-revisions', '0'), error => {
+    '--no-enable-buzz-term-revision', '--prompt', 'prompt', '--output', 'story.md', '--chapter-max-revisions', '0'), error => {
     session = /Session: (\S+)/.exec(error.stdout)[1];
     return error.stderr.includes('HTTP 503');
   });
@@ -72,9 +73,9 @@ test('installed CLI contract sends gateway messages and resumes after a failed c
     'anthropic-version': '2023-06-01', 'x-api-key': 'fixture', 'langfuse-session-id': '42',
     'langfuse-trace-name': 'river', 'langfuse-tags': 'storytelling,draft', 'langfuse-environment': 't%C3%A9st',
   })) assert.equal(first.headers[key], value);
-  assert.equal(requests[3].body.model, 'other:scene');
-  assert.equal(requests[3].body.max_tokens, 16000);
-  assert.equal(requests[3].headers['langfuse-trace-name'], 'storytelling');
+  assert.equal(requests[5].body.model, 'other:scene');
+  assert.equal(requests[5].body.max_tokens, 16000);
+  assert.equal(requests[5].headers['langfuse-trace-name'], 'storytelling');
 });
 
 test('legacy providers use their own request and response formats', async t => {

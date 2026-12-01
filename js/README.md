@@ -36,9 +36,20 @@ const title = await client.generateText('Suggest a short title for this story.\n
 
 ## Workflow and sessions
 
-The JS workflow plans chapters, optionally expands each into scenes, drafts prose, and runs up to the configured number of chapter revisions. Final editing and translation are opt-in. Use `--chapter-max-revisions 0` to skip critique and revision, or `--mock-mode` for an offline example.
+Generation extracts the author’s instructions and story elements before planning chapters. By default it drafts individual scenes, applies the style glossary, then critiques and revises each chapter. Use `--no-scene-generation-pipeline` for a single chapter draft, `--chapter-max-revisions 0` to skip critique, and `--no-enable-buzz-term-revision` to skip the glossary pass. Final editing and translation are opt-in.
 
-The CLI and MCP server save checkpoints after planning and after each completed chapter. Resume with `storytellingjs --resume <id>` from the original working directory. An interrupted chapter restarts from its outline. Python still provides knowledge-base retrieval, glossary-driven revision, and arbitrary graph-node resume.
+For a Markdown archive and a custom glossary, use the same YAML glossary and knowledge-base directory you use in Python. The gateway handles generation and the embedding server handles retrieval.
+
+```bash
+storytellingjs --prompt ferry.txt --output ferry.md \
+  --model 'langfuse-gateway://claude-haiku-5-5' \
+  --knowledge-base-path ./archive --embedding-model nomic-embed-text \
+  --ollama-base-url http://localhost:11434 --style-glossary ./voice.yaml
+```
+
+Create a glossary with `storytellingjs --init-style-glossary voice.yaml`. Control outline and chapter retrieval independently with `--outline-rag-top-k`, `--chapter-rag-top-k`, and their context token budgets. The JS index ranks Markdown passages by cosine similarity. Ollama and OpenAI embeddings have built-in clients. For another embedding service, pass your batch embedding function to `createKnowledgeRetriever(directory, embed)` and pass the resulting `retriever` to `generateStory`. You can reuse one index for multiple stories.
+
+The CLI and MCP server checkpoint each successful stage and each scene. After an interruption, `storytellingjs --resume <id>` continues at the first unfinished call. To redo a specific stage, use its most recent saved entry, for example `storytellingjs --resume <id> --resume-from-node revise_buzz_terms --style-glossary revised.yaml`. Earlier completed chapters remain available. Phase-one JS checkpoints resume at the chapter boundary they contain. Run session commands from the original working directory. Python LangGraph sessions have a separate on-disk format.
 
 Start the MCP server with `npm run start:mcp` from this directory. Its `generate_story` tool accepts a shared `model` URI and writes the manuscript to `output_file`.
 

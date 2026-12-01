@@ -56,9 +56,8 @@
 - **TypeScript**: [js/src/mcp/](https://github.com/jgwill/storytelling/tree/main/js/src/mcp)
 
 ### TypeScript Package (js/)
-> Full parity with Python storytelling package: prompts, narrative intelligence, emotional beat enrichment, analytical feedback loops, role tooling, narrative story graph, ceremonial diary, narrative tracing. v0.2.0.
-- **Source**: [js/](https://github.com/jgwill/storytelling/tree/main/js)
-- **Install**: `npm install storytelling`
+> Native story generation with per-stage models, Langfuse gateway tracing, Markdown retrieval, YAML glossary revision, and saved-node replay. Exports the workflow, provider clients, retrieval, and narrative intelligence modules for Node applications.
+- [Build and library examples](https://github.com/jgwill/storytelling/blob/main/js/README.md)
 
 ## Configuration
 > 40+ parameters controlling models, RAG, quality, workflow stages, translation, and debug modes. URI-based model selection per generation stage.

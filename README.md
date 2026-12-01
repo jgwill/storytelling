@@ -55,6 +55,8 @@ storytelling --prompt prompt.txt \
   --initial-outline-model "langfuse-gateway://claude-haiku-5-5?session_id=my-story"
 ```
 
+The JavaScript CLI accepts the same gateway URI. Its `--model` option sets the model across the workflow. Node applications can import `generateStory`, `getLlmFromUri`, and `createKnowledgeRetriever` from the local package. [JavaScript build instructions and examples](js/README.md)
+
 ## Key Features
 
 **Flexible AI Providers**
